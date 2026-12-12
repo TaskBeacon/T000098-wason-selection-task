@@ -158,7 +158,6 @@ def run_trial(
         decision_history.append(response or "timeout")
         if not response:
             timed_out = True
-            submitted = True
             break
         if response == submit_key:
             submitted = True
@@ -191,6 +190,9 @@ def run_trial(
     ).to_dict(trial_data)
 
     selection_outcome = classify_selection(selected_cards, correct_cards)
+    if not submitted:
+        selection_outcome.update(response_correct=False,
+                                 response_category="timeout" if timed_out else "step_limit")
     selected_roles = [str(item["cards"][card - 1]["role"]) for card in selection_outcome["selected_cards"]]
     trial_data.update(
         {
@@ -201,8 +203,8 @@ def run_trial(
             "duplicate_attempts": duplicate_attempts,
             "submitted": submitted,
             "timed_out": timed_out,
-            "response_rt": sum(decision_rts) if decision_rts else None,
+            "response_rt": sum(decision_rts) if submitted and decision_rts else None,
+            "decision_rts": decision_rts,
         }
     )
     return trial_data
-

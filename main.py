@@ -37,6 +37,8 @@ DEFAULT_CONFIG_BY_MODE = {
 def run(options: TaskRunOptions) -> None:
     task_root = Path(__file__).resolve().parent
     cfg = load_config(str(options.config_path))
+    if options.mode == "human" and ("qa" in cfg["raw"] or "sim" in cfg["raw"]):
+        raise ValueError("Human runs cannot use diagnostic configs")
     output_dir: Path | None = None
     runtime_scope = nullcontext()
     runtime_ctx = None
@@ -57,6 +59,13 @@ def run(options: TaskRunOptions) -> None:
 
         settings = TaskSettings.from_dict(cfg["task_config"])
         settings.add_subinfo(subject_data)
+        if settings.seed_mode == "same_within_sub":
+            # The paired web runtime derives block seeds from this ID hash.
+            seed = 0
+            for char in str(subject_data["subject_id"]):
+                seed = (31 * seed + ord(char)) & 0xFFFFFFFF
+            settings.overall_seed = seed
+            settings.set_block_seed(seed)
         if output_dir is not None:
             output_dir.mkdir(parents=True, exist_ok=True)
             settings.save_path = str(output_dir)
@@ -111,6 +120,8 @@ def run(options: TaskRunOptions) -> None:
 
         result_path = Path(settings.res_file)
         result_path.parent.mkdir(parents=True, exist_ok=True)
+        for row in all_rows:
+            row.update(subject_id=subject_data["subject_id"], run_mode=options.mode, overall_seed=int(settings.overall_seed))
         pd.DataFrame(all_rows).to_csv(result_path, index=False)
         result_path.with_name(f"{result_path.stem}_wason_summary.json").write_text(
             json.dumps(summarize_trials(all_rows), indent=2, ensure_ascii=False),
@@ -140,4 +151,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

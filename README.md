@@ -44,11 +44,15 @@ The selection screen redraws after each card choice, marking chosen cards with `
 
 ### Controller Logic
 
-No adaptive controller is used. `BlockUnit.generate_conditions(...)` balances the four config-defined item labels with an even/default weight policy and a participant-specific block seed.
+No adaptive controller is used. `BlockUnit.generate_conditions(...)` balances the four item labels with equal weights. For `same_within_sub`, the task follows the web runtime's 32-bit rolling ID hash with multiplier 31 and passes the result to `TaskSettings.set_block_seed`. Earlier desktop versions used a different ID hash. Compare the actual condition sequence when combining exports.
 
 ### Other Logic
 
-The response set is scored without regard to selection order. `[1, 4]` is normative P/not-Q; `[1, 3]` is classified as P+Q matching; `[1]` is classified as P-only.
+Submitted sets are scored regardless of selection order. Cards `[1, 4]` indicate P/not-Q, `[1, 3]` indicate P+Q matching, and `[1]` indicates P-only. Each number key adds one card. Repeated choices use a step and increment `duplicate_attempts`. Return submits the current selection, including an empty set. Selecting all four distinct cards submits automatically.
+
+The five-step limit includes Return. An expired decision window produces `timeout`, and exhausting the steps without submitting produces `step_limit`. Both leave `submitted` and `response_correct` false, even when the recorded partial set contains exactly cards 1 and 4. Both remain in the accuracy denominator. Use `response_category` to analyze completed matching errors because card indicators also describe unfinished selections.
+
+The CSV includes `subject_id`, `run_mode`, `overall_seed`, key history and individual `decision_rts` in seconds. Only completed responses have a `response_rt`, calculated as the sum of captured decision latencies. It excludes screen transitions. Human sessions reject diagnostic profiles. The original item design fixes card roles by position and repeats each item twice, so familiarity and position learning can affect accuracy.
 
 ## 3. Configuration Summary
 
